@@ -148,6 +148,7 @@ export function noteApifyBlock(status, text, report, now = Date.now()) {
 }
 
 async function apify(actor, input) {
+  if (!config.apifyOn) throw new Error('Apify is switched off (APIFY is not on)');
   if (!config.apifyToken) throw new Error('APIFY_TOKEN is not set');
   if (apifyBlocked()) { reportHold(reportError, Date.now()); throw new ApifyBlockedError(apifyHold.reason); }
   const res = await fetch(`https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items?token=${config.apifyToken}`, {
@@ -187,6 +188,11 @@ export function applyTranscript(it, row) {
 export async function enrichYoutube(items, held, limit = config.transcriptsPerRun) {
   const fresh = items.filter((it) => !held.has(it.guid) && videoIdOf(it)).slice(0, limit);
   if (!fresh.length) return [];
+  if (!config.apifyOn) {
+    // Switched off on purpose, so it is noted on the item and is no warning and no card.
+    for (const it of fresh) it.meta = { ...(it.meta || {}), capture: 'description', transcript_note: 'no transcript: Apify is switched off' };
+    return [];
+  }
   let rows;
   try {
     rows = await apify(config.transcriptActor, {

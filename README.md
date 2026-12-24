@@ -19,9 +19,11 @@ Lives at **https://rss.bhanetwork.org** (Render service bha-rss, Oregon; also ht
 | `SUPABASE_URL` | The project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Service role key of that project |
 | `BHA_RSS_KEY` | Key for this service's own admin routes (`x-api-key`) |
-| `APIFY_TOKEN` | Apify, for LinkedIn posts |
+| `APIFY` | `on` lets the service call Apify (paid: YouTube transcripts, LinkedIn posts). Anything else, or unset, is off |
+| `APIFY_TOKEN` | Apify's key, needed only when `APIFY` is `on` |
 | `OPENROUTER_API_KEY` | For writing the digest |
 | `DASHBOARD_INBOUND_KEY` | The dashboard's inbound key |
+| `YT_QUIET_FROM_UTC`, `YT_QUIET_TO_UTC` | Optional. No YouTube channel is read between these UTC hours (default 5 to 8) |
 | `DIGEST_MODEL`, `DIGEST_HOUR_UTC`, `POLL_MS`, `CONCURRENCY`, `SCHEDULER` | Optional |
 
 A missing setting is named on `/health`.
@@ -48,3 +50,9 @@ Every item records how it was captured in `rss_items.meta.capture`. A step that 
 ## Deploy hand-over (15 Nov 2026)
 
 On a deploy Render keeps the old instance up for a minute or two beside the new one. On SIGTERM the scheduler claims no more sources, lets runs in progress finish and exits, so no source is collected by old code during the hand-over. A run still marked running after 30 minutes belongs to a process that stopped mid-run; the next pass closes it as failed and says so.
+
+## Free parts only (24 Dec 2026)
+
+Destiny chose to run without Apify, which had refused every call since 20 December over unpaid invoices. `APIFY` is off by default, so no transcript or LinkedIn call is made and no billing card is raised; a new video keeps its description and says why in `meta.transcript_note`. To bring them back: clear the Apify invoices, set `APIFY=on` on Render, and set the two LinkedIn profiles active again in `rss_sources`.
+
+YouTube's feed answered 503 only between 05:00 and 08:00 UTC, so channels are not scheduled in those hours, and one that falls due in them waits until 08:00.
