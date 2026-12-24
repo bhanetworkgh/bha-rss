@@ -1,6 +1,11 @@
 // Every setting comes from the environment. Secrets have no defaults: a missing one is named at boot.
 const env = process.env;
 
+function hour(name, fallback) {
+  const v = Number(env[name]);
+  return env[name] && Number.isInteger(v) && v >= 0 && v <= 24 ? v : fallback;
+}
+
 function num(name, fallback) {
   const v = Number(env[name]);
   return Number.isFinite(v) && v > 0 ? v : fallback;
@@ -11,6 +16,8 @@ export const config = {
   supabaseUrl: (env.SUPABASE_URL || '').replace(/\/$/, ''),
   supabaseKey: env.SUPABASE_SERVICE_ROLE_KEY || '',
   adminKey: env.BHA_RSS_KEY || '',
+  // 24 Dec 2026 (Destiny): run on the free parts only. Apify is paid, so nothing calls it unless APIFY=on.
+  apifyOn: env.APIFY === 'on',
   apifyToken: env.APIFY_TOKEN || '',
   openrouterKey: env.OPENROUTER_API_KEY || '',
   openrouterUrl: (env.OPENROUTER_API_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, ''),
@@ -31,6 +38,10 @@ export const config = {
   transcriptActor: env.YT_TRANSCRIPT_ACTOR || 'automation-lab~youtube-transcript',
   articlesPerRun: num('ARTICLES_PER_RUN', 10),
   shortContentChars: num('SHORT_CONTENT_CHARS', 800),
+  // YouTube's feed answered 503 only between 05:00 and 08:00 UTC (57 of 57 failures in the 25 days to 24 Dec 2026),
+  // so no channel is read from the first hour up to the second. Equal hours turn the window off.
+  youtubeQuietFromUtc: hour('YT_QUIET_FROM_UTC', 5),
+  youtubeQuietToUtc: hour('YT_QUIET_TO_UTC', 8),
   schedulerOn: env.SCHEDULER !== 'off',
 };
 
@@ -41,7 +52,7 @@ export function missingSettings() {
     BHA_RSS_KEY: config.adminKey,
     OPENROUTER_API_KEY: config.openrouterKey,
     DASHBOARD_INBOUND_KEY: config.dashboardKey,
-    APIFY_TOKEN: config.apifyToken,
+    ...(config.apifyOn ? { APIFY_TOKEN: config.apifyToken } : {}),
   };
   return Object.entries(need).filter(([, v]) => !v).map(([k]) => k);
 }

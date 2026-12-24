@@ -31,10 +31,22 @@ async function closeStaleRuns() {
 }
 export const stats = { passes: 0, lastPassAt: null, lastPassRuns: 0, lastError: null };
 
-function nextRun(source) {
+// Whether a moment falls in the hours YouTube's feed refuses reads (config.youtubeQuietFromUtc to youtubeQuietToUtc).
+export function youtubeQuiet(at = new Date()) {
+  const h = at.getUTCHours();
+  return h >= config.youtubeQuietFromUtc && h < config.youtubeQuietToUtc;
+}
+
+export function nextRun(source, now = Date.now(), random = Math.random) {
   // A little spread so 150 sources set to one interval do not all fall due in the same minute again.
-  const jitter = Math.floor(Math.random() * 10 * 60_000);
-  return new Date(Date.now() + source.every_hours * 3_600_000 + jitter).toISOString();
+  const jitter = Math.floor(random() * 10 * 60_000);
+  const at = new Date(now + source.every_hours * 3_600_000 + jitter);
+  if (source.kind === 'youtube' && youtubeQuiet(at)) {
+    // Moved to the hour after the window, spread across it so the channels are not all read at once.
+    at.setUTCHours(config.youtubeQuietToUtc, 0, 0, 0);
+    at.setTime(at.getTime() + Math.floor(random() * 3_600_000));
+  }
+  return at.toISOString();
 }
 
 // Claims the source by moving next_run_at only if nobody moved it first; false means another pass has it.
@@ -95,6 +107,8 @@ export async function pass() {
       select: '*',
       active: 'eq.true',
       next_run_at: `lte.${new Date().toISOString()}`,
+      // Whatever set next_run_at (the daily tuning, a hand edit), a channel due in the window waits for its end.
+      ...(youtubeQuiet() ? { kind: 'neq.youtube' } : {}),
       order: 'next_run_at.asc',
       limit: String(config.concurrency * 5),
     });

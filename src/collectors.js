@@ -135,6 +135,8 @@ export function mapLinkedinPost(item) {
 }
 
 export async function collectLinkedin(source) {
+  // Switched off on purpose: nothing is read and nothing is reported. The profiles are also inactive in rss_sources.
+  if (!config.apifyOn) return { items: [], cursor: source.cursor || {} };
   if (!config.apifyToken) throw new Error('APIFY_TOKEN is not set, so LinkedIn cannot be read');
   // The Apify account is blocked (one service_blocked card says so): the profile is read again once the hold ends.
   if (apifyBlocked()) return { items: [], cursor: source.cursor || {} };
