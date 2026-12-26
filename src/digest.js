@@ -96,7 +96,7 @@ export function splitTitle(text, date) {
 }
 
 async function deliver(digest, items) {
-  const cited = items.slice(0, 200).map((i) => ({ title: i.title, url: i.url, kind: i.rss_sources?.kind, source: i.rss_sources?.name || i.rss_sources?.url }));
+  const cited = items.slice(0, 200).map((i) => ({ title: i.title, url: i.url, kind: i.rss_sources?.kind, source: i.rss_sources?.name || i.rss_sources?.url, published_at: i.published_at || null }));
   const payload = {
     digest_date: digest.digest_date,
     title: digest.title,
@@ -200,7 +200,7 @@ async function runDigestPass({ now = new Date(), force = false } = {}) {
     }
   }
   if (digest.delivered_at) return { ...out, state: 'delivered', digest_id: digest.id };
-  const items = digest._items || (await db.select('rss_items', { select: 'title,url,rss_sources(kind,name,url)', digest_id: `eq.${digest.id}`, limit: '200' }));
+  const items = digest._items || (await db.select('rss_items', { select: 'title,url,published_at,rss_sources(kind,name,url)', digest_id: `eq.${digest.id}`, limit: '200' }));
   try {
     const answer = await deliver(digest, items);
     await db.update('rss_digests', { id: `eq.${digest.id}` }, { delivered_at: new Date().toISOString(), delivery: answer });
